@@ -1,0 +1,156 @@
+version: '3.8'
+
+networks:
+  redis-net:  # 复用现有 Redis 网络
+    external: true
+    name: redis-cluster_redis-net
+
+volumes:
+  flink-jobresults:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/cephfs/flink/ha
+        
+services:
+  jobmanager1:
+    image: 10.0.0.131/wangminan/flink:1.20.2-scala_2.12-java21
+    hostname: jobmanager
+    ports:
+      - "8081:8081"
+    command: jobmanager
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+    environment:
+      - ENABLE_BUILT_IN_PLUGINS=flink-s3-fs-hadoop-1.20.2.jar
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: jobmanager1
+        jobmanager.rpc.port: 6123
+        rest.bind-address: 0.0.0.0
+        jobmanager.bind-host: 0.0.0.0
+        parallelism.default: 1
+        jobmanager.memory.jvm-metaspace.size: 1g
+        jobmanager.memory.process.size: 2G
+        high-availability.type: zookeeper
+        high-availability.storageDir: file:///mnt/ha
+        jobresults.dir: file:///mnt/ha/jobresults
+        high-availability.zookeeper.quorum:zookeeper1:2181,zookeeper2:2181,zookeeper3:2181
+        high-availability.zookeeper.path.root: /flink
+        high-availability.cluster-id: /flinkcluster
+    networks:
+      - redis-net
+    volumes:
+      - /mnt/cephfs/flink/ha:/mnt/ha
+     
+
+  jobmanager2:
+    image: 10.0.0.131/wangminan/flink:1.20.2-scala_2.12-java21
+    hostname: jobmanager
+    ports:
+      - "8082:8081"
+    command: jobmanager
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+    environment:
+      - ENABLE_BUILT_IN_PLUGINS=flink-s3-fs-hadoop-1.20.2.jar
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: jobmanager2
+        jobmanager.rpc.port: 6123
+        rest.bind-address: 0.0.0.0
+        jobmanager.bind-host: 0.0.0.0
+        parallelism.default: 1
+        jobmanager.memory.jvm-metaspace.size: 1g
+        jobmanager.memory.process.size: 2G
+        high-availability.type: zookeeper
+        high-availability.storageDir: file:///mnt/ha
+        jobresults.dir: file:///mnt/ha/jobresults
+        high-availability.zookeeper.quorum:zookeeper1:2181,zookeeper2:2181,zookeeper3:2181
+        high-availability.zookeeper.path.root: /flink
+        high-availability.cluster-id: /flinkcluster
+    networks:
+      - redis-net
+    volumes:
+      - /mnt/cephfs/flink/ha:/mnt/ha
+      
+
+  jobmanager3:
+    image: 10.0.0.131/wangminan/flink:1.20.2-scala_2.12-java21
+    hostname: jobmanager
+    ports:
+      - "8083:8081"
+    command: jobmanager
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+    environment:
+      - ENABLE_BUILT_IN_PLUGINS=flink-s3-fs-hadoop-1.20.2.jar
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: jobmanager3
+        jobmanager.rpc.port: 6123
+        rest.bind-address: 0.0.0.0
+        jobmanager.bind-host: 0.0.0.0
+        parallelism.default: 1
+        jobmanager.memory.jvm-metaspace.size: 1g
+        jobmanager.memory.process.size: 2G
+        high-availability.type: zookeeper
+        high-availability.storageDir: file:///mnt/ha
+        jobresults.dir: file:///mnt/ha/jobresults
+        high-availability.zookeeper.quorum:zookeeper1:2181,zookeeper2:2181,zookeeper3:2181
+        high-availability.zookeeper.path.root: /flink
+        high-availability.cluster-id: /flinkcluster
+    networks:
+      - redis-net
+    volumes:
+      - /mnt/cephfs/flink/ha:/mnt/ha
+               
+  taskmanager:
+    image: 10.0.0.131/wangminan/flink:1.20.2-scala_2.12-java21
+    hostname: taskmanager
+    depends_on:
+      - jobmanager
+    command: taskmanager
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+    environment:
+      - ENABLE_BUILT_IN_PLUGINS=flink-s3-fs-hadoop-1.20.2.jar
+      - |
+        FLINK_PROPERTIES=
+        jobmanager.rpc.address: jobmanager
+        taskmanager.bind-host: 0.0.0.0
+        taskmanager.numberOfTaskSlots: 2
+        parallelism.default: 1
+        taskmanager.memory.jvm-metaspace.size: 1g
+        taskmanager.memory.process.size: 2G
+        high-availability.type: zookeeper
+        high-availability.storageDir: file:///opt/flink/pm/ha
+        high-availability.zookeeper.quorum:zookeeper1:2181,zookeeper2:2181,zookeeper3:2181
+        high-availability.zookeeper.path.root: /flink
+        high-availability.cluster-id: /flinkcluster
+    networks:
+      - redis-net
+      
+        
+        
+        
+
+
+

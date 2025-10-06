@@ -1,0 +1,74 @@
+version: '3.8'  # 支持 Swarm
+
+networks:
+  redis-net:
+    driver: overlay  # Swarm overlay 网络
+    attachable: true  # 可附加到主机
+
+volumes:
+  redis-master-data:  # 主节点数据卷（绑定到主机路径）
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/cephfs/redis/master
+  redis-slave-data:  # 从节点数据卷（绑定到主机路径）
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/cephfs/redis/slave
+
+services:
+  redis-master:
+    image: 10.0.0.131/bitnami/redis:7.4.0
+    environment:
+      - REDIS_REPLICATION_MODE=master
+      - REDIS_PASSWORD=your_strong_password  # 替换为强密码
+      - ALLOW_EMPTY_PASSWORD=no
+    networks:
+      - redis-net
+    ports:
+      - "6379:6379"  # 暴露主节点端口
+    volumes:
+      - redis-master-data:/bitnami/redis/data  # 持久化主节点数据
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == manager]  # 可选：仅在 manager 节点运行
+
+  redis-slave:
+    image: 10.0.0.131/bitnami/redis:7.4.0
+    environment:
+      - REDIS_REPLICATION_MODE=slave
+      - REDIS_MASTER_HOST=redis-master
+      - REDIS_MASTER_PASSWORD=your_strong_password
+      - REDIS_PASSWORD=your_strong_password
+      - ALLOW_EMPTY_PASSWORD=no
+    networks:
+      - redis-net
+    ports:
+      - "6380:6379"  # 从节点端口映射，避免冲突
+    volumes:
+      - redis-slave-data:/bitnami/redis/data  # 持久化从节点数据
+    depends_on:
+      - redis-master
+    deploy:
+      replicas: 1
+
+  redis-sentinel:
+    image: 10.0.0.131/bitnami/redis-sentinel:7.4.1-debian-12-r2
+    environment:
+      - REDIS_MASTER_HOST=redis-master
+      - REDIS_MASTER_PASSWORD=your_strong_password
+      - ALLOW_EMPTY_PASSWORD=no
+    networks:
+      - redis-net
+    ports:
+      - "26379:26379"  # Sentinel 端口
+    # 无 volumes：Sentinel 不需要持久化
+    depends_on:
+      - redis-master
+      - redis-slave
+    deploy:
+      replicas: 3  # 3 个 Sentinel 实例，高可用

@@ -1,0 +1,80 @@
+version: "3.8"
+
+
+networks:
+  redis-net:  # 复用现有 Redis 网络
+    external: true
+    name: redis-cluster_redis-net
+    
+services:
+  minio1:
+    image: 10.0.0.131/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    hostname: minio1 
+    networks:
+      - redis-net
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: admin123456
+      MINIO_DISTRIBUTED_MODE_ENABLED: "yes"
+      MINIO_DISTRIBUTED_NODES: minio1,minio2,minio3,minio4
+    command: server --console-address ":9001" http://minio{1...4}/data
+    volumes:
+      - /mnt/cephfs/minio/data1:/data
+  
+  minio2:
+    image: 10.0.0.131/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    hostname: minio2
+    networks:
+      - redis-net
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: admin123456
+      MINIO_DISTRIBUTED_MODE_ENABLED: "yes"
+      MINIO_DISTRIBUTED_NODES: minio1,minio2,minio3,minio4
+    command: server --console-address ":9001" http://minio{1...4}/data
+    volumes:
+      - /mnt/cephfs/minio/data2:/data
+ 
+  minio3:
+    image: 10.0.0.131/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    hostname: minio3
+    networks:
+      - redis-net
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: admin123456
+      MINIO_DISTRIBUTED_MODE_ENABLED: "yes"
+      MINIO_DISTRIBUTED_NODES: minio1,minio2,minio3,minio4
+    command: server --console-address ":9001" http://minio{1...4}/data
+    volumes:
+      - /mnt/cephfs/minio/data3:/data
+
+  minio4:
+    image: 10.0.0.131/minio/minio:RELEASE.2025-09-07T16-13-09Z
+    hostname: minio4
+    networks:
+      - redis-net
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: admin123456
+      MINIO_DISTRIBUTED_MODE_ENABLED: "yes"
+      MINIO_DISTRIBUTED_NODES: minio1,minio2,minio3,minio4
+    command: server --console-address ":9001" http://minio{1...4}/data
+    volumes:
+      - /mnt/cephfs/minio/data4:/data
+
+  nginx:
+    image: 10.0.0.131/nginx:1.19.2-alpine
+    hostname: nginx
+    volumes:
+      - /mnt/cephfs/minio/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    networks:
+      - redis-net
+    depends_on:
+      - minio1
+      - minio2
+      - minio3
+      - minio4

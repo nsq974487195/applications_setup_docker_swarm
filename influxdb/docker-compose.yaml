@@ -1,0 +1,33 @@
+version: '3.8'
+
+
+networks:
+  redis-net:  # 复用现有 Redis 网络
+    external: true
+    name: redis-cluster_redis-net
+    
+services:
+  influxdb:
+    image: 10.0.0.131/influxdb:2.7
+    hostname: influxdb
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+    ports:
+      - "18086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: admin123
+      DOCKER_INFLUXDB_INIT_ORG: myorg
+      DOCKER_INFLUXDB_INIT_BUCKET: mybucket
+      DOCKER_INFLUXDB_INIT_RETENTION: 0
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: my-super-secret-auth-token
+    volumes:
+      - /mnt/cephfs/influxdb/influxdb_data:/var/lib/influxdb2
+    networks:
+      - redis-net
+
